@@ -34,8 +34,8 @@ export type CheckIframeInput = z.infer<typeof CheckIframeInputSchema>;
 
 export const CaptureScreenshotInputSchema = z.object({
   url: HttpUrlSchema,
-  width: z.number().int().positive().optional().default(1920),
-  height: z.number().int().positive().optional().default(1080),
+  width: z.number().int().positive().max(7680).optional().default(1920),
+  height: z.number().int().positive().max(4320).optional().default(1080),
   outputPath: z.string().optional(),
 });
 

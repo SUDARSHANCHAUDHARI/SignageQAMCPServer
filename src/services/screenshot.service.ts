@@ -44,9 +44,22 @@ export async function captureScreenshot(
   try {
     const { chromium } = await import("playwright");
     browser = await chromium.launch({ headless: true });
-    const page = await browser.newPage({ viewport: { width, height } });
+    const page = await browser.newPage({ viewport: { width, height }, serviceWorkers: "block" });
 
-    await page.goto(targetUrl.toString(), { waitUntil: "networkidle", timeout: 15000 });
+    // The page is untrusted: its subresources, iframes and fetches must reach public hosts only.
+    await page.route("**/*", async (route) => {
+      const u = new URL(route.request().url());
+      const web = u.protocol === "http:" || u.protocol === "https:";
+      if (web && !(await isPublicHost(u.hostname))) return route.abort("blockedbyclient");
+      return route.continue();
+    });
+
+    const response = await page.goto(targetUrl.toString(), { waitUntil: "networkidle", timeout: 15000 });
+    // Routes do not see redirect hops, so re-check every hop of the main navigation.
+    // shortcut: subresource redirects to private hosts are not re-checked; add a pinning proxy if needed.
+    for (let req = response?.request() ?? null; req; req = req.redirectedFrom()) {
+      if (!(await isPublicHost(new URL(req.url()).hostname))) throw new Error("Redirect to a local or private host blocked");
+    }
     await page.screenshot({ path: filename, fullPage: false });
 
     return { success: true, filePath: filename, dimensions: { width, height } };
