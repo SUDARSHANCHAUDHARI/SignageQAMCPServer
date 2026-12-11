@@ -10,27 +10,37 @@ function maxSeverity(issues: GenerateBugReportInput["issuesFound"]): GenerateBug
   return "low";
 }
 
-function templateReport(input: GenerateBugReportInput): string {
+// Issue text can come from scanned pages (headers, CSP): keep it from injecting Markdown/HTML.
+export function escapeMd(text: string): string {
+  return text
+    .replace(/[\\`|[\]]/g, "\\$&")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/\r?\n|\r/g, " ");
+}
+
+export function templateReport(input: GenerateBugReportInput): string {
   const severity = maxSeverity(input.issuesFound);
   const lines = [
-    `# Bug Report: ${input.title}`,
+    `# Bug Report: ${escapeMd(input.title)}`,
     ``,
     `**Severity:** ${severity.toUpperCase()}`,
-    `**URL:** ${input.url ?? "N/A"}`,
-    `**Platform:** ${input.devicePlatform ?? "N/A"}`,
+    `**URL:** ${input.url ? escapeMd(input.url) : "N/A"}`,
+    `**Platform:** ${input.devicePlatform ? escapeMd(input.devicePlatform) : "N/A"}`,
     `**Date:** ${new Date().toISOString()}`,
     ``,
     `## Issues Found`,
-    ...input.issuesFound.map((i) => `- **[${i.severity.toUpperCase()}]** ${i.description}${i.recommendation ? ` — *${i.recommendation}*` : ""}`),
+    ...input.issuesFound.map((i) => `- **[${i.severity.toUpperCase()}]** ${escapeMd(i.description)}${i.recommendation ? ` — *${escapeMd(i.recommendation)}*` : ""}`),
     ``,
   ];
   if (input.screenshots && input.screenshots.length > 0) {
-    lines.push(`## Screenshots`, ...input.screenshots.map((s) => `- ${s}`), ``);
+    lines.push(`## Screenshots`, ...input.screenshots.map((s) => `- ${escapeMd(s)}`), ``);
   }
-  if (input.notes) lines.push(`## Notes`, input.notes, ``);
+  if (input.notes) lines.push(`## Notes`, escapeMd(input.notes), ``);
   lines.push(
     `## Recommended Actions`,
-    ...input.issuesFound.filter((i) => i.recommendation).map((i) => `- ${i.recommendation}`),
+    ...input.issuesFound.filter((i) => i.recommendation).map((i) => `- ${escapeMd(i.recommendation!)}`),
     ``
   );
   return lines.join("\n");
